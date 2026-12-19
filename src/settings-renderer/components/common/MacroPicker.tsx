@@ -15,6 +15,7 @@ import classNames from 'classnames/bind';
 
 import { MacroEvent } from '../../../common/item-types/macro-item-type';
 import { fixKeyCodeCase, isKnownKeyCode } from '../../../common/key-codes';
+import { fromMacDisplay, toMacDisplay } from '../../../common/shortcut';
 import { Button } from '.';
 
 import * as classes from './MacroPicker.module.scss';
@@ -150,7 +151,7 @@ function normalizeInput(input: string): string {
   // Each element must be an object with a type and a key.
   macro.forEach((event: MacroEvent) => {
     if (event.key) {
-      event.key = fixKeyCodeCase(event.key);
+      event.key = fixKeyCodeCase(cIsMac ? fromMacDisplay(event.key) : event.key);
     }
 
     // If a delay is given, it must be a number.
@@ -192,10 +193,18 @@ function recordInput(event: React.KeyboardEvent<HTMLTextAreaElement>) {
  * This method converts the given macro to a string as displayed in the input field. It
  * removes all line breaks and spaces, and formats the JSON string to be more readable.
  *
+ * On macOS, Alt and Meta are shown as Option and Command.
+ *
  * @param macro The macro to convert.
  * @returns The string representation of the macro.
  */
 function convertToString(macro: MacroEvent[]): string {
+  if (cIsMac) {
+    macro = macro.map((event) =>
+      typeof event.key === 'string' ? { ...event, key: toMacDisplay(event.key) } : event
+    );
+  }
+
   return JSON5.stringify(macro, null, 1)
     .replace(/\n/g, '')
     .replace(/ /g, '')
@@ -223,6 +232,15 @@ function convertToMacro(input: string): MacroEvent[] | null {
     macro = JSON5.parse('[' + input + ']');
   } catch (error) {
     return null;
+  }
+
+  // On macOS, the input field shows Option and Command instead of Alt and Meta.
+  if (cIsMac) {
+    macro = macro.map((event: MacroEvent) =>
+      typeof event?.key === 'string'
+        ? { ...event, key: fromMacDisplay(event.key) }
+        : event
+    );
   }
 
   // Each element must be an object with a type and a key.

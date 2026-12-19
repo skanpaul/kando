@@ -15,10 +15,16 @@ import classNames from 'classnames/bind';
 
 import { fixKeyCodeCase, isKnownKeyCode } from '../../../common/key-codes';
 import KeyMapper from '../../../common/key-mapper';
+import { fromMacDisplay, toMacDisplay } from '../../../common/shortcut';
 import { Button, SettingsRow } from '.';
 
 import * as classes from './ShortcutPicker.module.scss';
 const cx = classNames.bind(classes);
+
+// On macOS, the text in the input field uses "Option" and "Command" instead of "Alt" and
+// "Meta". The value given to the onChange callback always uses the original names.
+const toDisplay = (shortcut: string) => (cIsMac ? toMacDisplay(shortcut) : shortcut);
+const fromDisplay = (text: string) => (cIsMac ? fromMacDisplay(text) : text);
 
 type Props = {
   /**
@@ -83,13 +89,21 @@ type Props = {
  * @returns A React component that allows the user to enter a shortcut.
  */
 export default function ShortcutPicker(props: Props) {
-  const [shortcut, setShortcut] = React.useState(props.initialValue);
+  const [shortcut, setShortcut] = React.useState(toDisplay(props.initialValue));
   const [recording, setRecording] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   // Update the value when the initialValue prop changes. This is necessary because the
   // initialValue prop might change after the component has been initialized.
-  React.useEffect(() => setShortcut(props.initialValue), [props.initialValue]);
+  React.useEffect(() => setShortcut(toDisplay(props.initialValue)), [props.initialValue]);
+
+  // Reports the given text of the input field. If it was not edited, the initial value is
+  // passed on as it is.
+  const commit = (text: string) => {
+    props.onChange?.(
+      text === toDisplay(props.initialValue) ? props.initialValue : fromDisplay(text)
+    );
+  };
 
   // Depending on the mode, we use different implementations for recording the input.
   const impl = React.useMemo(() => {
@@ -113,7 +127,7 @@ export default function ShortcutPicker(props: Props) {
     }
 
     // Split the shortcut into its parts.
-    const parts = shortcut.split('+');
+    const parts = fromDisplay(shortcut).split('+');
 
     // A valid shortcut must contain exactly one key and can contain any number of
     // modifiers.
@@ -160,9 +174,9 @@ export default function ShortcutPicker(props: Props) {
             // If we were not recording, it is allowed that the shortcut is empty. In this
             // case the shortcut was unbound.
             if ((newShortcut || !recording) && isValid(newShortcut)) {
-              props.onChange?.(newShortcut);
+              commit(newShortcut);
             } else {
-              setShortcut(props.initialValue);
+              setShortcut(toDisplay(props.initialValue));
               props.onChange?.(props.initialValue);
             }
 
@@ -175,9 +189,11 @@ export default function ShortcutPicker(props: Props) {
               const start = event.target.selectionStart;
               const end = event.target.selectionEnd;
 
-              const normalizedValue = impl.normalizeInput(event.target.value);
+              const normalizedValue = impl.normalizeInput(
+                fromDisplay(event.target.value)
+              );
               setShortcut(
-                isValid(normalizedValue) ? normalizedValue : event.target.value
+                isValid(normalizedValue) ? toDisplay(normalizedValue) : event.target.value
               );
 
               // We restore the cursor position.
@@ -188,7 +204,12 @@ export default function ShortcutPicker(props: Props) {
           }}
           onKeyDown={(event) => {
             if (recording) {
+              // The implementations work on the original key names.
+              const input = event.currentTarget;
+              input.value = fromDisplay(input.value);
               const isComplete = impl.recordInput(event);
+              input.value = toDisplay(input.value);
+
               if (isComplete) {
                 setRecording(false);
                 setShortcut(event.currentTarget.value);
@@ -210,9 +231,9 @@ export default function ShortcutPicker(props: Props) {
               inputRef.current?.focus();
             } else {
               if (shortcut && isValid(shortcut)) {
-                props.onChange?.(shortcut);
+                commit(shortcut);
               } else {
-                setShortcut(props.initialValue);
+                setShortcut(toDisplay(props.initialValue));
                 props.onChange?.(props.initialValue);
               }
             }

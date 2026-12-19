@@ -25,6 +25,7 @@ import { useAppState, useMenuSettings, useMappedMenuProperties } from '../../sta
 import { Scrollbox, ThemedIcon, Swirl, Note, Button } from '../common';
 import CollectionDetails from './CollectionDetails';
 import { ensureUniqueKeys } from '../../utils';
+import { toMacDisplay } from '../../../common/shortcut';
 
 /** For rendering the menus, a list of these objects is created. */
 type RenderedMenu = {
@@ -97,7 +98,7 @@ export default function MenuList() {
       key: menu.name + menu.icon + menu.iconTheme + shortcut,
       index,
       name: menu.name,
-      shortcut,
+      shortcut: cIsMac && backend.supportsShortcuts ? toMacDisplay(shortcut) : shortcut,
       icon: menu.icon,
       iconTheme: menu.iconTheme,
     };

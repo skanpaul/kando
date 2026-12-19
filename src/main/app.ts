@@ -50,6 +50,7 @@ import {
   EXPORTED_MENU_SCHEMA_V1,
   ExportedMenuV1,
 } from '../common/settings-schemata/exported-menu-v1';
+import { toMacDisplay } from '../common/shortcut';
 import { Notification } from './utils/notification';
 import { UpdateChecker } from './utils/update-checker';
 import { AchievementTracker } from './achievements/achievement-tracker';
@@ -1318,7 +1319,7 @@ export class KandoApp {
           ? menu.shortcut
           : menu.shortcutID) || i18next.t('settings.not-bound');
       template.push({
-        label: `${menu.root.name} (${trigger})`,
+        label: `${menu.root.name} (${process.platform === 'darwin' ? toMacDisplay(trigger) : trigger})`,
         click: () => {
           this.showMenu({ name: menu.root.name });
 
